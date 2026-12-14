@@ -1,0 +1,33 @@
+name: ChatOps
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  issues: write
+jobs:
+  run:
+    if: github.event.comment.author_association == 'OWNER' && startsWith(github.event.comment.body, '/')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      N: ${{ github.event.issue.number }}
+      BODY: ${{ github.event.comment.body }}
+    steps:
+      - run: |
+          CMD="${BODY%% *}"
+          ARG="${BODY#* }"
+          case "$CMD" in
+            /label)
+              gh label create "$ARG" --repo "$REPO" --force
+              gh issue edit "$N" --repo "$REPO" --add-label "$ARG"
+              gh issue comment "$N" --repo "$REPO" --body "Labeled **$ARG**."
+              ;;
+            /close)
+              gh issue close "$N" --repo "$REPO" --comment "Closed by ChatOps."
+              ;;
+            *)
+              gh issue comment "$N" --repo "$REPO" --body "Unknown command: $CMD"
+              exit 1
+              ;;
+          esac
